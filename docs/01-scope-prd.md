@@ -1,12 +1,12 @@
 ---
 title: Scope + PRD + User Stories — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # Scope + PRD — TrainAway Analytics Dashboard
 
-> Nguồn dữ liệu thực tế: collection `train_away.event` trên MongoDB (`116,580` bản ghi mẫu từ `20/10/2026` đến `27/10/2026`). Định nghĩa và công thức của mọi chỉ số chỉ nằm trong [02-metrics.md](02-metrics.md). File này chỉ ghi tên chỉ số.
+> Nguồn dữ liệu thực tế: collection `train_away.event` trên MongoDB theo chuẩn schema Firebase/BigQuery (gồm `116,580` bản ghi legacy đã migrate `20/10/2026 – 27/10/2026` và dữ liệu đồng bộ hằng ngày từ Firebase BigQuery Sandbox của app `com.CDIT.Train_Away`). Định nghĩa và công thức của mọi chỉ số chỉ nằm trong [02-metrics.md](02-metrics.md). File này chỉ ghi tên chỉ số.
 
 ## Mục tiêu
 

@@ -1,7 +1,7 @@
 ---
 title: Test Plan + Test Cases + QA Results — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # Test Plan
@@ -14,7 +14,7 @@ Mỗi test case trỏ tới chức năng `F-xx` (01), chỉ số `M-xx` (02), qu
 
 | Lớp | Kiểm tra gì | Công cụ | Dữ liệu |
 |---|---|---|---|
-| Đơn vị | Hàm tính chỉ số (02), quy tắc "—"/0 (R-01, R-02), định dạng, cắt ngày UTC+7 (BR-01), chuẩn hóa `ad_format` (BR-11), chuẩn hóa `level_id` (BR-13), tạo CSV (F-13) | Vitest | `samples/sample_fake_events.json` và dữ liệu nhỏ viết trong test |
+| Đơn vị | Hàm tính chỉ số (02), quy tắc "—"/0 (R-01, R-02), định dạng, cắt ngày UTC+7 (BR-01), chuẩn hóa `ad_format` (BR-11), chuẩn hóa `level_id` (BR-13), biến đổi BigQuery/legacy → MongoDB (`bq-transform.ts`), tạo CSV (F-13) | Vitest | `samples/sample_fake_events.json` và dữ liệu nhỏ viết trong test |
 | API | Endpoint `/api/*` của `apps/api`: JSON đúng `contract`, `null` và `0`, mã lỗi, `404` cho các route ngoài phạm vi | Vitest + `fastify.inject` (`DATA_SOURCE=mock`) | `samples/sample_fake_events.json` và dữ liệu seed |
 | Giao diện (Thủ công) | 5 khối, 3 trạng thái, chọn ngày, bảng Detail Level 7 cột, xuất CSV, sáng/tối, bàn phím, responsive (`390px` → `1920px`) | Kiểm thử trình duyệt (`DATA_SOURCE=mock` / `live`) | Dữ liệu giả sinh bằng seed & dữ liệu thật |
 | Đối chiếu dữ liệu thật | Gọi toàn bộ endpoint với `DATA_SOURCE=live` (khoảng `2026-10-21` → `2026-10-27`) và đối chiếu trực tiếp kết quả aggregation trên MongoDB `train_away.event` | Script kiểm chứng + MongoDB driver | `train_away.event` (dữ liệu thật) |
@@ -54,7 +54,7 @@ Toàn bộ bộ kiểm thử tự động và đối chiếu dữ liệu thực 
 
 | Hạng mục kiểm chứng | Kết quả | Chi tiết |
 |---|---|---|
-| Typecheck, Unit/API Test & Build | **Đạt** | `npm run typecheck`, `npm test`, `npm run build` vượt qua trên toàn bộ workspace (`contract`, `api`, `web`) |
+| Typecheck, Unit/API Test & Build | **Đạt** | `npm run typecheck`, `npm test` (**56 test cases** trên 7 file test: `contract` 10, `api` 38, `web` 8 — bao gồm cả `bq-transform.test.ts` và `mongo.test.ts`), `npm run build` đều vượt qua |
 | Đối chiếu dữ liệu thật (`DATA_SOURCE=live`) | **0% sai lệch** | Số liệu từ API khớp tuyệt đối với truy vấn trực tiếp trên MongoDB: Total Active Users = `791`, Total New Users = `781`, Ad Impressions = `756`, First Open Users = `781`, Users Start Level 1 = `774`, Users Win Level 1 = `709` |
 | Kiểm soát phạm vi API | **Đạt** | Chỉ phục vụ 8 endpoint chính thức; các route ngoài phạm vi đều trả HTTP `404` |
 | Bảo mật thông tin kết nối | **Đạt** | Không lộ `MONGODB_URI` hay stack trace trong mã nguồn, bundle frontend, phản hồi HTTP hay tài liệu |

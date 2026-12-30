@@ -1,7 +1,7 @@
 ---
 title: Tổng quan tài liệu — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # TrainAway Analytics Dashboard — Tổng quan dự án
@@ -18,7 +18,7 @@ updated: 2026-12-13
   3. **Retention:** Tỷ lệ giữ chân D1, D3, D7 theo ngày cohort.
   4. **Monetization – Ad:** Impressions, Opt-in, Impressions / DAU, Frequency Show.
   5. **Level Analysis:** Tổng quan funnel level (First Open, Start Level 1, Drop Before Level 1, Retain & Win Rate) và bảng chi tiết theo từng level kèm heat map và xuất CSV.
-- **Kiến trúc kỹ thuật:** Backend Fastify (Node.js + TypeScript) kết nối trực tiếp MongoDB (`train_away.event`) qua `MongoClient` singleton và aggregation pipeline sử dụng index; Frontend React + Vite + ECharts + TanStack Table chỉ giao tiếp qua API nội bộ `/api/*`, không lộ thông tin kết nối.
+- **Kiến trúc kỹ thuật & Đồng bộ dữ liệu:** Backend Fastify (Node.js + TypeScript) kết nối trực tiếp MongoDB (`train_away.event`) qua `MongoClient` singleton và aggregation pipeline sử dụng index; Frontend React + Vite + ECharts + TanStack Table chỉ giao tiếp qua API nội bộ `/api/*`, không lộ thông tin kết nối. Dữ liệu từ **Firebase BigQuery Sandbox** được đồng bộ tự động hằng ngày vào MongoDB qua GitHub Actions (`10:23` và `13:23 UTC+7`) theo chuẩn schema Firebase (tương thích hoàn toàn với dữ liệu legacy đã migrate, hỗ trợ lọc `MONGO_EVENT_SOURCE`).
 - **Kết quả kiểm chứng trên dữ liệu thật:** Đã đối chiếu trực tiếp với `116,580` bản ghi sự kiện trong `train_away.event` (giai đoạn `21/10/2026 – 27/10/2026`), ghi nhận **0% sai lệch** giữa số liệu API trả về và truy vấn trực tiếp trên MongoDB (`791` Total Active Users, `781` Total New Users, `756` Ad Impressions, `774` Users Start Level 1, `709` Users Win Level 1).
 
 ---

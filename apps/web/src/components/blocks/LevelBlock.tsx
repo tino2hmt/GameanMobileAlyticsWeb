@@ -145,6 +145,8 @@ function Overview({ d, range, appVersion }: { d: LevelOverviewResponse; range: B
                 series: [{ id: 'retain', name: 'Retain', type: 'bar', color: 'blue', values: d.levels.map((l) => l.retain) }],
                 fmt: formatPct,
                 axisFmt: (v) => `${Math.round(v * 100)}%`,
+                yMax: 1,
+                yInterval: 0.25,
               },
             ]}
             height={240}
@@ -162,6 +164,8 @@ function Overview({ d, range, appVersion }: { d: LevelOverviewResponse; range: B
                 series: [{ id: 'winRate', name: 'Win Rate', color: 'blue', values: d.levels.map((l) => l.winRate) }],
                 fmt: formatPct,
                 axisFmt: (v) => `${Math.round(v * 100)}%`,
+                yMax: 1,
+                yInterval: 0.25,
               },
             ]}
             height={240}

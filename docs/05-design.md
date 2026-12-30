@@ -1,7 +1,7 @@
 ---
 title: Design — Wireframe, Mockup, Design System — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # Design
@@ -63,7 +63,7 @@ Ba trạng thái chung (áp cho mọi khối):
 | 2. Engagement (F-06) | 3 ô KPI. Bên dưới là 2 biểu đồ cạnh nhau, mỗi biểu đồ cao 240px | M-28, M-29, M-30 | Trái: 2 đường Engagement time và Session time (trục `MM:SS`). Phải: 1 đường Sessions / Active User | chung | chung | chung |
 | 3. Retention (F-07) | 3 ô KPI (D1, D3, D7). Biểu đồ cao 240px | M-31 | 3 đường D1/D3/D7 theo ngày cohort, có chú giải và nhãn ở cuối mỗi đường. Cohort chưa đủ n ngày thì dừng đường | chung | chung | chung |
 | 4. Monetization – Ad (F-09) | 4 ô KPI. Biểu đồ cao 280px | M-32 → M-35 | Hai biểu đồ xếp chồng, chung trục X: trên là cột Impressions, dưới là đường Impressions / DAU | chung | chung | chung |
-| 5a. Level Overview (F-10) | 3 thẻ số (First Open Users, User Start Level 1, Drop Before Level 1 dạng `số (%)`), 2 biểu đồ. Dropdown phiên bản app chung cho cả khối | M-36 → M-44 | Trái: Retain User by Level (cột theo level). Phải: Win Rate by Level (đường) | chung | chung; phiên bản không có dữ liệu: "Phiên bản này chưa có dữ liệu level" | chung |
+| 5a. Level Overview (F-10) | 3 thẻ số (First Open Users, User Start Level 1, Drop Before Level 1 dạng `số (%)`), 2 biểu đồ. Dropdown phiên bản app chung cho cả khối | M-36 → M-44 | Trái: Retain User by Level (cột theo level, trục Y cố định `0% → 100%`, bước `25%`). Phải: Win Rate by Level (đường, trục Y cố định `0% → 100%`, bước `25%`) | chung | chung; phiên bản không có dữ liệu: "Phiên bản này chưa có dữ liệu level" | chung |
 | 5b. Detail Metrics by Level (F-11, F-12, F-13) | Thanh công cụ: "Tuỳ chọn cột", "Hiển thị 25 ▾" (10/25/50/100), "Xuất CSV". Bảng 7 cột, cột Level dính bên trái, tiêu đề dính trên cùng. Phân trang "Prev · Page x / y · Next" | `Level` + M-37, M-40 → M-44 | Bảng, heat map tông ấm cát → đất nung cho 3 cột: Users Start Level, Drop From Start To Win, Win Rate (F-12) | chung | chung | chung |
 
 ---

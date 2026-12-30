@@ -264,8 +264,9 @@ vi.mock('mongodb', async (importOriginal) => {
           async findOne(filter: Doc = {}) {
             return mockDocs.find((d) => matchFilter(d, filter)) ?? null;
           },
-          async distinct(field: string) {
-            return [...new Set(mockDocs.map((d) => getPath(d, field)).filter((v) => v !== undefined))];
+          async distinct(field: string, filter: Doc = {}) {
+            const matched = mockDocs.filter((d) => matchFilter(d, filter));
+            return [...new Set(matched.map((d) => getPath(d, field)).filter((v) => v !== undefined))];
           },
           aggregate(pipeline: Doc[]) {
             return {
@@ -294,6 +295,7 @@ function doc(
     user: string;
     session?: string | null;
     version: string;
+    source?: 'legacy_migrated' | 'firebase_bq';
     params?: Record<string, unknown>;
   },
 ): Doc {
@@ -305,6 +307,7 @@ function doc(
     user_pseudo_id: fields.user,
     ga_session_id: fields.session ?? null,
     app_version: fields.version,
+    source: fields.source ?? 'legacy_migrated',
     event_params: fields.params ?? {},
   };
 }
@@ -459,5 +462,62 @@ describe('createMongoSource query correctness & global first_open dedup', () => 
         { level: 2, startUsers: 1, startCount: 1, winUsers: 0, winCount: 0 },
       ],
     });
+  });
+
+  it('MONGO_EVENT_SOURCE=legacy_migrated ẩn hoàn toàn bản ghi firebase_bq trên cả 5 khối và meta', async () => {
+    mockDocs = [
+      doc('first_open', '2026-10-21T09:00:00+07:00', {
+        user: 'u_leg',
+        session: 's_leg',
+        version: '1.8.0',
+        source: 'legacy_migrated',
+      }),
+      doc('level_track', '2026-10-21T09:05:00+07:00', {
+        user: 'u_leg',
+        session: 's_leg',
+        version: '1.8.0',
+        source: 'legacy_migrated',
+        params: { action_name: 'start', level_id: '0' },
+      }),
+      doc('first_open', '2026-12-23T22:00:00+07:00', {
+        user: 'u_fb',
+        session: 's_fb',
+        version: '1.3.2',
+        source: 'firebase_bq',
+      }),
+      doc('ad_impression', '2026-12-23T22:05:00+07:00', {
+        user: 'u_fb',
+        session: 's_fb',
+        version: '1.3.2',
+        source: 'firebase_bq',
+        params: { ad_format: 'rewarded_video' },
+      }),
+    ];
+
+    const src = createMongoSource(
+      loadConfig({
+        DATA_SOURCE: 'live',
+        MONGODB_RAW_URI: 'mongodb://localhost/test',
+        MONGODB_RAW_DB: 'train_away',
+        MONGO_EVENT_SOURCE: 'legacy_migrated',
+      }),
+    );
+
+    const [meta, decDaily, decDistinct, decCohorts, decLevels] = await Promise.all([
+      src.metadata(),
+      src.dailyBase({ from: '2026-12-23', to: '2026-12-23' }),
+      src.rangeDistinct({ from: '2026-12-23', to: '2026-12-23' }),
+      src.cohortDaily({ from: '2026-12-23', to: '2026-12-23' }),
+      src.levelStats({ from: '2026-12-23', to: '2026-12-23' }),
+    ]);
+
+    await src.close?.();
+
+    expect(meta.updatedAt).toBe('2026-10-21T09:05:00+07:00');
+    expect(meta.appVersions).toEqual(['1.8.0']);
+    expect(decDaily).toEqual([]);
+    expect(decDistinct).toEqual({ activeUsers: 0, adUsers: 0, rewardedUsers: 0, hasData: false });
+    expect(decCohorts).toEqual([]);
+    expect(decLevels).toEqual({ firstOpenUsers: 0, hasData: false, levels: [] });
   });
 });

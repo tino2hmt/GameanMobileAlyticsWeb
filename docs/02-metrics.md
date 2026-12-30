@@ -1,7 +1,7 @@
 ---
 title: Metrics Definition (KPI Dictionary) — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # Metrics Definition
@@ -31,28 +31,28 @@ updated: 2026-12-13
 
 | ID | Chỉ số | Định nghĩa | Công thức | Đơn vị | Nguồn | Độ chi tiết | Khi không có dữ liệu | Định dạng |
 |---|---|---|---|---|---|---|---|---|
-| M-01 | Active Users | Số user có tương tác với game trong một ngày | `COUNT(DISTINCT parameters.audience_id)` có ít nhất 1 event trong ngày UTC+7 | người | MongoDB | ngày | — | 1,114 |
+| M-01 | Active Users | Số user có tương tác với game trong một ngày | `COUNT(DISTINCT user_pseudo_id)` có ít nhất 1 event trong ngày UTC+7 | người | MongoDB | ngày | — | 1,114 |
 | M-03 | Daily actives | Trung bình số Active Users mỗi ngày trong khoảng | `SUM(M-01 theo ngày) / N` | người/ngày | MongoDB | khoảng ngày | — | 191 |
-| M-04 | Total actives | Số user distinct hoạt động ít nhất 1 lần trong cả khoảng | `COUNT(DISTINCT parameters.audience_id)` trên toàn khoảng | người | MongoDB | khoảng ngày | — | 791 |
-| M-05 | New Users | Số user mở game lần đầu trong ngày | `COUNT(DISTINCT parameters.audience_id)` có `first_open` (`event_name = 'audience_infor'`, `parameters.action_name = 'first_open'`) **sớm nhất** (`MIN(created_at)`) rơi vào ngày | người | MongoDB | ngày | — | 222 |
+| M-04 | Total actives | Số user distinct hoạt động ít nhất 1 lần trong cả khoảng | `COUNT(DISTINCT user_pseudo_id)` trên toàn khoảng | người | MongoDB | khoảng ngày | — | 791 |
+| M-05 | New Users | Số user mở game lần đầu trong ngày | `COUNT(DISTINCT user_pseudo_id)` có `event_name = 'first_open'` **sớm nhất** (`MIN(created_at)`) rơi vào ngày | người | MongoDB | ngày | — | 222 |
 | M-06 | Daily new users | Trung bình New Users mỗi ngày | `SUM(M-05) / N` | người/ngày | MongoDB | khoảng ngày | — | 112 |
-| M-07 | Total new users | Tổng New Users trong khoảng | `SUM(M-05)` (mỗi `audience_id` chỉ tính một lần tại ngày `first_open` sớm nhất trên toàn DB, nên `M-07 = M-36`) | người | MongoDB | khoảng ngày | — | 781 |
+| M-07 | Total new users | Tổng New Users trong khoảng | `SUM(M-05)` (mỗi `user_pseudo_id` chỉ tính một lần tại ngày `first_open` sớm nhất trên toàn DB, nên `M-07 = M-36`) | người | MongoDB | khoảng ngày | — | 781 |
 
-> **Ghi chú M-05 / M-07:** Mỗi `audience_id` chỉ được tính vào đúng một ngày có event `first_open` sớm nhất trên toàn collection `train_away.event` (khớp quy tắc gán cohort của `M-31` và `M-36`). Trên dữ liệu kiểm chứng `2026-10-21` → `2026-10-27`, `M-07 = M-36 = 781` và `M-06 = 781 / 7 ≈ 112`.
+> **Ghi chú M-05 / M-07:** Mỗi `user_pseudo_id` chỉ được tính vào đúng một ngày có event `first_open` sớm nhất trên toàn collection `train_away.event` (khớp quy tắc gán cohort của `M-31` và `M-36`). Trên dữ liệu kiểm chứng `2026-10-21` → `2026-10-27`, `M-07 = M-36 = 781` và `M-06 = 781 / 7 ≈ 112`.
 
 ## 2. Engagement
 
 | ID | Chỉ số | Định nghĩa | Công thức | Đơn vị | Nguồn | Độ chi tiết | Khi không có dữ liệu | Định dạng |
 |---|---|---|---|---|---|---|---|---|
-| M-28 | Engagement time | Thời gian tương tác trung bình của mỗi Active User trong một ngày (xấp xỉ từ `audience_track.duration`) | Theo ngày: `SUM(parameters.duration của audience_track[action_name='end']) / M-01`. Thẻ KPI: trung bình các giá trị theo ngày. Nếu M-01 = 0 thì `—` | giây | MongoDB | ngày + khoảng | — | 00:04:36 |
-| M-29 | Session time | Thời lượng trung bình của một phiên | `SUM(parameters.duration của audience_track[action_name='end']) / Số phiên`. Nếu Số phiên = 0 thì `—` | giây | MongoDB | ngày + khoảng | — | 00:02:49 |
-| M-30 | Sessions / Active User | Số phiên trung bình mỗi Active User. Đây là KPI "Sessions" trên thẻ | `Số phiên / M-01` (số phiên = distinct `(audience_id, session_id)`). Thẻ KPI: `SUM(Số phiên) / SUM(M-01)`. Nếu mẫu số = 0 thì `—` | phiên/người | MongoDB | ngày + khoảng | — | 1.64 |
+| M-28 | Engagement time | Thời gian tương tác trung bình của mỗi Active User trong một ngày (xấp xỉ từ `audience_track.duration`) | Theo ngày: `SUM(event_params.duration của audience_track[action_name='end']) / M-01`. Thẻ KPI: trung bình các giá trị theo ngày. Nếu M-01 = 0 thì `—` | giây | MongoDB | ngày + khoảng | — | 00:04:36 |
+| M-29 | Session time | Thời lượng trung bình của một phiên | `SUM(event_params.duration của audience_track[action_name='end']) / Số phiên`. Nếu Số phiên = 0 thì `—` | giây | MongoDB | ngày + khoảng | — | 00:02:49 |
+| M-30 | Sessions / Active User | Số phiên trung bình mỗi Active User. Đây là KPI "Sessions" trên thẻ | `Số phiên / M-01` (số phiên = distinct `(user_pseudo_id, ga_session_id)`). Thẻ KPI: `SUM(Số phiên) / SUM(M-01)`. Nếu mẫu số = 0 thì `—` | phiên/người | MongoDB | ngày + khoảng | — | 1.64 |
 
 ## 3. Retention
 
 | ID | Chỉ số | Định nghĩa | Công thức | Đơn vị | Nguồn | Độ chi tiết | Khi không có dữ liệu | Định dạng |
 |---|---|---|---|---|---|---|---|---|
-| M-31 | Retention Dn (n = 1, 3, 7) | Tỷ lệ user mới của một ngày cài quay lại chơi **đúng** vào ngày thứ n sau đó | `User của cohort ngày d có hoạt động vào đúng ngày d+n / cỡ cohort ngày d`. Cohort gán theo ngày `first_open` sớm nhất của mỗi `audience_id`. Thẻ KPI: trung bình có trọng số `Σ user quay lại / Σ cỡ cohort` của các cohort đủ n ngày. Nếu cỡ cohort = 0 hoặc `d+n ≥ today` thì `—` | % | MongoDB | ngày cohort | — | 13.79% |
+| M-31 | Retention Dn (n = 1, 3, 7) | Tỷ lệ user mới của một ngày cài quay lại chơi **đúng** vào ngày thứ n sau đó | `User của cohort ngày d có hoạt động vào đúng ngày d+n / cỡ cohort ngày d`. Cohort gán theo ngày `first_open` sớm nhất của mỗi `user_pseudo_id`. Thẻ KPI: trung bình có trọng số `Σ user quay lại / Σ cỡ cohort` của các cohort đủ n ngày. Nếu cỡ cohort = 0 hoặc `d+n ≥ today` thì `—` | % | MongoDB | ngày cohort | — | 13.79% |
 
 ## 4. Monetization – Ad
 
@@ -65,14 +65,14 @@ updated: 2026-12-13
 
 ## 5. Level Analysis
 
-`Level L` là số thứ tự level, bắt đầu từ 1 (chuẩn hóa từ `parameters.level_id` theo BR-13). Nhóm này dùng cohort user có `first_open` trong khoảng ngày đang chọn, lọc thêm theo `parameters.version`. Event `level_track` của cohort được tính từ ngày `first_open` tới hết `to`.
+`Level L` là số thứ tự level, bắt đầu từ 1 (chuẩn hóa từ `event_params.level_id` theo BR-13). Nhóm này dùng cohort user có `first_open` trong khoảng ngày đang chọn, lọc thêm theo `app_version`. Event `level_track` của cohort được tính từ ngày `first_open` tới hết `to`.
 
 | ID | Chỉ số | Định nghĩa | Công thức | Đơn vị | Nguồn | Độ chi tiết | Khi không có dữ liệu | Định dạng |
 |---|---|---|---|---|---|---|---|---|
-| M-36 | First Open Users | Số user của cohort Level Analysis: user có `first_open` trong khoảng ngày đang chọn | `COUNT(DISTINCT parameters.audience_id)` có `first_open` sớm nhất rơi vào khoảng ngày, theo bộ lọc phiên bản app | người | MongoDB | khoảng | — | 781 |
-| M-37 | Users Start Level (L) | Số user distinct bắt đầu level L ít nhất 1 lần | `COUNT(DISTINCT parameters.audience_id)` có `level_track` (`action_name` là `'start'` hoặc `'retry'`) ở level L | người | MongoDB | level | 0 | 774 |
+| M-36 | First Open Users | Số user của cohort Level Analysis: user có `first_open` trong khoảng ngày đang chọn | `COUNT(DISTINCT user_pseudo_id)` có `first_open` sớm nhất rơi vào khoảng ngày, theo bộ lọc phiên bản app | người | MongoDB | khoảng | — | 781 |
+| M-37 | Users Start Level (L) | Số user distinct bắt đầu level L ít nhất 1 lần | `COUNT(DISTINCT user_pseudo_id)` có `level_track` (`action_name` là `'start'` hoặc `'retry'`) ở level L | người | MongoDB | level | 0 | 774 |
 | M-38 | Drop Before Level 1 | Số user mở game nhưng không bắt đầu level 1 | `M-36 − M-37(1)`. Tỷ lệ: `/ M-36` | người, % | MongoDB | khoảng | — | 7 (0.90%) |
-| M-39 | User Win Level (L) | Số user distinct thắng level L ít nhất 1 lần | `COUNT(DISTINCT parameters.audience_id)` có `level_track` (`action_name = 'end'`, `action_type = 'win'`) ở level L | người | MongoDB | level | 0 | 709 |
+| M-39 | User Win Level (L) | Số user distinct thắng level L ít nhất 1 lần | `COUNT(DISTINCT user_pseudo_id)` có `level_track` (`action_name = 'end'`, `action_type = 'win'`) ở level L | người | MongoDB | level | 0 | 709 |
 | M-40 | Retain Level / % User Start (L) | Tỷ lệ user còn tới level L so với level 1 | `M-37(L) / M-37(1)` | % | MongoDB | level | — | 93.93% |
 | M-41 | %Delta (L) | Phần trăm Retain thay đổi so với level trước | `M-40(L) − M-40(L−1)`, tính trên số chưa làm tròn. Level 1 = 0.00% | điểm % | MongoDB | level | — | −6.07% |
 | M-42 | Play/User (L) | Số lượt chơi trung bình mỗi user ở level L | `Số lượt start/retry ở level L / M-37(L)` | lượt/người | MongoDB | level | — | 1.50 |

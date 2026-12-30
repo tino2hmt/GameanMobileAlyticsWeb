@@ -31,6 +31,7 @@ Web dashboard phân tích dữ liệu nội bộ cho game **TrainAway**, truy v�
 | **Frontend** | React 19, Vite 8, TypeScript, Apache ECharts 6, TanStack Table 8, Lucide React |
 | **Backend** | Node.js (≥ 22), Fastify 5, TypeScript, Zod 4 |
 | **Database** | MongoDB (`mongodb` official Node.js driver v7, `MongoClient` singleton) |
+| **Đồng bộ dữ liệu (ETL)** | `@google-cloud/bigquery` + GitHub Actions Cron (đồng bộ hằng ngày từ Firebase BigQuery Sandbox sang MongoDB) |
 | **Monorepo & Contract** | npm workspaces (`packages/contract` chia sẻ type & schema giữa API và Web) |
 | **Kiểm thử** | Vitest 5 (Unit & API test) |
 
@@ -40,11 +41,15 @@ Web dashboard phân tích dữ liệu nội bộ cho game **TrainAway**, truy v�
 
 ```mermaid
 flowchart LR
+  BQ[(Firebase / GA4<br/>BigQuery Sandbox)]
+  GH["GitHub Actions<br/>sync:bq (10:23 & 13:23 UTC+7)"]
   MDB[(MongoDB<br/>train_away.event)]
   API["apps/api — Fastify<br/>Aggregation Pipeline (UTC+7)"]
   WEB["apps/web — React + Vite SPA"]
   USER[Trình duyệt]
 
+  BQ --> GH
+  GH -- "upsert (event_id)" --> MDB
   MDB <--> API
   USER --> WEB
   WEB -- "GET /api/*" --> API
@@ -104,6 +109,9 @@ Truy cập **http://localhost:5173**. Lệnh trên chạy song song 2 tiến tr�
 | `MONGODB_DB` | `train_away` | Tên database MongoDB (hỗ trợ dự phòng `MONGODB_RAW_DB`) |
 | `MONGODB_COLLECTION` | `event` | Tên collection sự kiện |
 | `MONGODB_MAX_POOL_SIZE` | `8` | Giới hạn connection pool của `MongoClient` |
+| `MONGO_EVENT_SOURCE` | *(trống)* | Tùy chọn lọc nguồn bản ghi trên FE: `firebase_bq`, `legacy_migrated` hoặc bỏ trống để gộp tất cả |
+| `BQ_PROJECT_ID` / `BQ_DATASET` / `BQ_APP_ID` | `train-away-dev` / `analytics_567613942` / `com.CDIT.Train_Away` | Cấu hình nguồn Firebase BigQuery Sandbox cho script `sync:bq` |
+| `GOOGLE_APPLICATION_CREDENTIALS` | *(trống)* | Đường dẫn file JSON key của GCP Service Account (chỉ dùng cho script `sync:bq`) |
 | `MOCK_DATASET` | `fake` | `fake`: dữ liệu giả 60 ngày sinh theo seed; `samples`: đọc `samples/sample_fake_events.json` |
 | `MOCK_TODAY` | `2026-11-08` | Mốc ngày "hôm nay" khi chạy chế độ `mock` |
 | `MOCK_FAIL` | *(trống)* | Giả lập lỗi ở chế độ `mock` (ví dụ `mongodb:network`, `retention:network`) |
@@ -118,6 +126,8 @@ Truy cập **http://localhost:5173**. Lệnh trên chạy song song 2 tiến tr�
 | `npm run build` | Build production cho `@trainaway/api` (`apps/api/dist`) và `@trainaway/web` (`apps/web/dist`) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript trên toàn bộ workspace |
 | `npm test` | Chạy unit test & API test (Vitest) trên cả 3 workspace |
+| `npm run sync:bq -w @trainaway/api` | Đồng bộ dữ liệu sự kiện từ Firebase BigQuery Sandbox sang MongoDB (hỗ trợ `--date`, `--from`/`--to`, `--dry-run`) |
+| `npm run migrate:mongo -w @trainaway/api` | Chuyển đổi dữ liệu legacy trong MongoDB sang chuẩn schema Firebase/BigQuery |
 
 ---
 
@@ -142,8 +152,9 @@ Mọi endpoint sử dụng phương thức `GET`, trả về JSON theo hợp đ�
 
 ```text
 .
+├── .github/workflows/      # CI/CD: sync-bigquery.yml đồng bộ BigQuery -> MongoDB 2 lần/ngày
 ├── apps/
-│   ├── api/                # Fastify backend: /api/* routes, MongoDB live & mock adapters, công thức chỉ số
+│   ├── api/                # Fastify backend: /api/* routes, MongoDB live & mock adapters, ETL scripts, công thức chỉ số
 │   └── web/                # React + Vite frontend: 5 khối dashboard, ECharts, TanStack Table, xuất CSV
 ├── packages/
 │   └── contract/           # Kiểu JSON phản hồi & Zod schema tham số dùng chung cho api và web

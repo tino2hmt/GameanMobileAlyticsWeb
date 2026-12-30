@@ -1,12 +1,12 @@
 ---
 title: Architecture — Tech Stack, Data Flow, Security — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-13
+updated: 2026-12-25
 ---
 
 # Architecture
 
-Nguyên tắc chọn: **đơn giản, đồng bộ trực tiếp với MongoDB** (`train_away.event`) mà không qua tầng ETL trung gian gây lệch số liệu.
+Nguyên tắc chọn: **API đọc trực tiếp từ MongoDB (`train_away.event`)** bằng aggregation pipeline có index; dữ liệu từ **Firebase BigQuery Sandbox** được đồng bộ định kỳ hằng ngày vào `train_away.event` theo đúng schema chuẩn Firebase (`bulkWrite` upsert idempotent) để tối ưu độ trễ truy vấn và chi phí quét BigQuery.
 
 ---
 
@@ -21,8 +21,9 @@ Nguyên tắc chọn: **đơn giản, đồng bộ trực tiếp với MongoDB**
 | Biểu tượng | **lucide-react** | Bộ icon nét thống nhất theo `05-design.md` |
 | Biểu đồ | **Apache ECharts** | Hỗ trợ nhiều lưới xếp chồng chung trục X, điểm rỗng ruột cho ngày tạm tính, chuyển theme sáng/tối |
 | Bảng | **TanStack Table** | Hỗ trợ sắp xếp, ẩn cột và phân trang cho Detail Metrics by Level (F-11) |
-| Nguồn dữ liệu | **MongoDB (`mongodb` official Node.js driver)**, `MongoClient` singleton | Truy vấn trực tiếp `train_away.event` bằng aggregation pipeline sử dụng index, pool nhỏ (`maxPoolSize: 8`) |
-| Kiểm thử | Vitest (đơn vị, API) | Xem `07-test-plan.md` |
+| Nguồn dữ liệu | **MongoDB (`mongodb` official Node.js driver v7)**, `MongoClient` singleton | Truy vấn trực tiếp `train_away.event` bằng aggregation pipeline sử dụng index, pool nhỏ (`maxPoolSize: 8`) |
+| Đồng bộ dữ liệu (ETL) | **Firebase BigQuery (`@google-cloud/bigquery`) + GitHub Actions Cron** | Đồng bộ 10 event cốt lõi từ `analytics_567613942.events_YYYYMMDD` sang `train_away.event` (`apps/api/scripts/sync-bigquery.ts`, `bq-transform.ts`) |
+| Kiểm thử | Vitest 5 (đơn vị, API) | Xem `07-test-plan.md` |
 
 ---
 
@@ -30,22 +31,27 @@ Nguyên tắc chọn: **đơn giản, đồng bộ trực tiếp với MongoDB**
 
 ```mermaid
 flowchart LR
+  BQ[(Firebase / GA4<br/>BigQuery Sandbox)]
+  GH["GitHub Actions<br/>sync-bigquery.ts<br/>(10:23 & 13:23 UTC+7)"]
   MDB[(MongoDB<br/>train_away.event)]
   API["apps/api - Fastify<br/>MongoClient singleton (maxPoolSize=8)"]
   WEB["apps/web - React + Vite SPA"]
   USER[Người dùng / Trình duyệt]
 
-  MDB <-- aggregation pipeline (indexed, UTC+7) --> API
+  BQ --> GH
+  GH -- "bulkWrite upsert (event_id)" --> MDB
+  MDB <-- "aggregation pipeline (indexed, UTC+7)" --> API
   USER --> WEB
   WEB -- "GET /api/*" --> API
 ```
 
-### Đồng bộ trực tiếp với MongoDB (`DATA_SOURCE=live`)
+### Đồng bộ trực tiếp với MongoDB (`DATA_SOURCE=live`) & Pipeline BigQuery
 
-1. Backend giữ một `MongoClient` singleton ở cấp tiến trình (khởi tạo lazy khi có request đầu tiên, đóng sạch khi nhận `SIGINT`/`SIGTERM` hoặc `app.close()`).
-2. Mỗi endpoint truy vấn trực tiếp `train_away.event` bằng các aggregation pipeline lọc theo `mongo_date` (±1 ngày) + `created_at` (theo biên ngày UTC+7) để tận dụng index `idx_mongo_date_event_name`.
-3. `/api/meta` và metadata của các khối tự động đọc ngày mới nhất trong `train_away.event` để tính `today` (`latestDateVN + 1`) và `updatedAt` (timestamp `created_at` mới nhất). Khi DB có dữ liệu mới hoặc thay đổi, dashboard đồng bộ ngay lập tức mà không cần chạy job thủ công.
-4. Chế độ `DATA_SOURCE=mock` sử dụng dữ liệu giả (`fake` theo seed hoặc `samples/sample_fake_events.json`) cùng đúng hình dạng `train_away.event` để chạy unit test và API test offline ổn định.
+1. **Đồng bộ dữ liệu nền (BigQuery → MongoDB):** Workflow `.github/workflows/sync-bigquery.yml` chạy tự động 2 lần/ngày (`10:23` và `13:23 UTC+7`), gọi `npm run sync:bq -w @trainaway/api` để đọc bảng daily BigQuery, chuẩn hóa schema qua `bq-transform.ts` (`source: "firebase_bq"`) và `bulkWrite` upsert theo `event_id` (unique index `uniq_event_id`). Dữ liệu legacy cũ đã được chuẩn hóa sang cùng schema qua `npm run migrate:mongo -w @trainaway/api` (`source: "legacy_migrated"`).
+2. **Kết nối API:** Backend giữ một `MongoClient` singleton ở cấp tiến trình (khởi tạo lazy khi có request đầu tiên, đóng sạch khi nhận `SIGINT`/`SIGTERM` hoặc `app.close()`). Hỗ trợ biến `MONGO_EVENT_SOURCE` để lọc riêng `firebase_bq`, `legacy_migrated` hoặc gộp tất cả.
+3. **Truy vấn có index:** Mỗi endpoint truy vấn trực tiếp `train_away.event` bằng các aggregation pipeline lọc theo `event_date` (±1 ngày) + `created_at` (theo biên ngày UTC+7) để tận dụng index `idx_event_date_event_name`, `idx_event_name_created_at` và `idx_user_pseudo_id_created_at`.
+4. **Cập nhật mốc thời gian tự động:** `/api/meta` và metadata của các khối tự động đọc ngày mới nhất trong `train_away.event` để tính `today` (`latestDateVN + 1`) và `updatedAt` (timestamp `created_at` mới nhất). Khi DB có dữ liệu mới hoặc thay đổi, dashboard tự động cập nhật mà không cần khởi động lại server.
+5. **Chế độ offline (`DATA_SOURCE=mock`):** sử dụng dữ liệu giả (`fake` theo seed 60 ngày hoặc `samples/sample_fake_events.json`) cùng đúng hình dạng `train_away.event` để chạy unit test và API test offline ổn định.
 
 ### API nội bộ
 

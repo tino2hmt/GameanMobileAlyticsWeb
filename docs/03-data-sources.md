@@ -1,7 +1,7 @@
 ---
 title: Data Sources + API — TrainAway Analytics Dashboard
 status: approved
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Data Sources + API
@@ -28,7 +28,8 @@ Backend kết nối trực tiếp tới **một nguồn dữ liệu duy nhất**
   - `idx_user_pseudo_id_created_at`: `{ user_pseudo_id: 1, created_at: 1 }`
 - **Múi giờ:** `created_at` lưu dạng ISODate (UTC). Mọi phép cắt ngày đều chuyển sang `Asia/Ho_Chi_Minh` (`+07:00`). Để tận dụng index `idx_event_date_event_name`, truy vấn lọc đồng thời `event_date` (nới rộng ±1 ngày) và `created_at` theo biên ngày `+07:00`.
 - **Đồng bộ hằng ngày từ BigQuery Sandbox:**
-  - Workflow `.github/workflows/sync-bigquery.yml` chạy `09:00 UTC+7` hằng ngày (`0 2 * * *`), quét 2 ngày gần nhất để bắt kịp độ trễ xuất bảng daily của BigQuery vùng US, lọc `app_info.id = com.CDIT.Train_Away` và nhóm 10 event cốt lõi, rồi `bulkWrite` upsert theo `event_id` (an toàn khi chạy lại nhiều lần).
+  - Workflow `.github/workflows/sync-bigquery.yml` chạy tự động **2 lần/ngày ở phút lẻ** (`10:23 UTC+7` / `23 3 * * *` và `13:23 UTC+7` / `23 6 * * *`) để tránh nghẽn khung giờ `:00` của GitHub Actions và đón bảng daily của BigQuery vùng US; đồng thời hỗ trợ chạy thủ công (`workflow_dispatch`) với tùy chọn `--date`, `--from`/`--to` và `--dry-run`.
+  - Script quét mặc định 2 ngày gần nhất, lọc `app_info.id = com.CDIT.Train_Away` và nhóm 10 event cốt lõi, rồi `bulkWrite` upsert theo `event_id` (an toàn khi chạy lại nhiều lần).
 
 ---
 
@@ -42,6 +43,7 @@ Backend kết nối trực tiếp tới **một nguồn dữ liệu duy nhất**
 | `MONGODB_DB` (mặc định `train_away`, dự phòng `MONGODB_RAW_DB`) | Tên database chứa collection event | Cấu hình | Dev / DBA | — | — |
 | `MONGODB_COLLECTION` (mặc định `event`) | Tên collection lưu sự kiện | Cấu hình | Dev / DBA | — | — |
 | `MONGODB_MAX_POOL_SIZE` (mặc định `8`) | Giới hạn connection pool cho `MongoClient` | Cấu hình | Dev | — | — |
+| `MONGO_EVENT_SOURCE` (tùy chọn: `firebase_bq` \| `legacy_migrated` \| trống) | Lọc nguồn bản ghi hiển thị trên dashboard (bỏ trống = gộp tất cả) | Cấu hình | Dev | — | — |
 | `DATA_SOURCE` (`live` \| `mock`) | Chọn đọc MongoDB thật hay dữ liệu giả cho test | Cấu hình | Dev | — | — |
 | `BQ_PROJECT_ID` / `BQ_DATASET` / `BQ_APP_ID` | Cấu hình đồng bộ BigQuery (`train-away-dev` / `analytics_567613942` / `com.CDIT.Train_Away`) | Cấu hình | Owner Firebase | — | — |
 | `GOOGLE_APPLICATION_CREDENTIALS` hoặc `GCP_SA_KEY_JSON` | Khóa Service Account để job `sync:bq` đọc BigQuery | **Bí mật** | Owner GCP | `BigQuery Data Viewer` + `BigQuery Job User` | Xoay key định kỳ 90 ngày |

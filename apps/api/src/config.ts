@@ -1,6 +1,8 @@
 import { ERROR_CODES, isIsoDate, type ErrorCode } from '@trainaway/contract';
 import { todayVN } from './rules';
 
+export type MongoEventSource = 'legacy_migrated' | 'firebase_bq';
+
 export interface AppConfig {
   dataSource: 'mock' | 'live';
   mockDataset: 'fake' | 'samples';
@@ -13,6 +15,8 @@ export interface AppConfig {
   mongoDb: string;
   mongoCollection: string;
   mongoMaxPoolSize: number;
+  /** Tùy chọn lọc theo trường `source` trên MongoDB (bỏ trống = đọc tất cả). */
+  mongoEventSource?: MongoEventSource;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -30,6 +34,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const rawPool = Number(env.MONGODB_MAX_POOL_SIZE ?? '8');
   const mongoMaxPoolSize = Number.isFinite(rawPool) && rawPool >= 1 ? Math.min(50, Math.floor(rawPool)) : 8;
 
+  const rawSource = env.MONGO_EVENT_SOURCE?.trim();
+  const mongoEventSource: MongoEventSource | undefined =
+    rawSource === 'legacy_migrated' || rawSource === 'firebase_bq' ? rawSource : undefined;
+
   return {
     dataSource,
     mockDataset: env.MOCK_DATASET === 'samples' ? 'samples' : 'fake',
@@ -40,5 +48,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mongoDb: (env.MONGODB_DB || env.MONGODB_RAW_DB || 'train_away').trim(),
     mongoCollection: (env.MONGODB_COLLECTION || 'event').trim(),
     mongoMaxPoolSize,
+    mongoEventSource,
   };
 }

@@ -43,6 +43,8 @@ export interface Panel {
   series: ChartSeries[];
   fmt: (v: Num) => string;
   axisFmt?: (v: number) => string;
+  yMax?: number;
+  yInterval?: number;
 }
 
 export type XAxis = { kind: 'date'; dates: string[] } | { kind: 'level'; levels: number[] };
@@ -177,7 +179,9 @@ export function Chart({
       yAxis: panels.map((p, k) => ({
         type: 'value',
         gridIndex: k,
-        splitNumber: 3,
+        max: p.yMax,
+        interval: p.yInterval,
+        splitNumber: p.yInterval ? undefined : 3,
         axisLabel: { color: ink2, fontSize: 12, formatter: p.axisFmt ?? ((v: number) => p.fmt(v)) },
         splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed' } },
       })),

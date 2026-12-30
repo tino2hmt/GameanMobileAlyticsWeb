@@ -86,6 +86,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 export function createMongoSource(config: AppConfig): AnalyticsSource {
   let client: MongoClient | null = null;
   let connectPromise: Promise<Collection<Document>> | null = null;
+  const sourceFilter: Document = config.mongoEventSource ? { source: config.mongoEventSource } : {};
 
   async function getCollection(): Promise<Collection<Document>> {
     if (!config.mongoUri) {
@@ -122,15 +123,15 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
     async metadata(): Promise<SourceMetadata> {
       return run(async (col) => {
         const [latestPartition, rawVersions] = await Promise.all([
-          col.find({}, { projection: { event_date: 1 } }).sort({ event_date: -1 }).limit(1).toArray(),
-          col.distinct('app_version'),
+          col.find(sourceFilter, { projection: { event_date: 1 } }).sort({ event_date: -1 }).limit(1).toArray(),
+          col.distinct('app_version', sourceFilter),
         ]);
 
         let latestCreatedAt: Date | null = null;
         const latestEd = latestPartition[0]?.event_date;
         if (typeof latestEd === 'string' && latestEd) {
           const latestDoc = await col
-            .find({ event_date: latestEd }, { projection: { created_at: 1 } })
+            .find({ ...sourceFilter, event_date: latestEd }, { projection: { created_at: 1 } })
             .sort({ created_at: -1 })
             .limit(1)
             .toArray();
@@ -161,7 +162,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
         const [baseDocs, newUserDocs] = await Promise.all([
           col
             .aggregate<Omit<DailyRow, 'newUsers'>>([
-              { $match: utc7Match(r.from, r.to) },
+              { $match: { ...utc7Match(r.from, r.to), ...sourceFilter } },
               {
                 $project: {
                   day: { $dateToString: { format: '%Y-%m-%d', date: '$created_at', timezone: TZ } },
@@ -234,6 +235,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
             .aggregate<{ date: string; newUsers: number }>([
               {
                 $match: {
+                  ...sourceFilter,
                   event_name: EVENTS.firstOpen,
                   user_pseudo_id: { $type: 'string', $ne: '' },
                   created_at: { $lt: endUtc },
@@ -282,7 +284,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
 
     async rangeDistinct(r: DateRange): Promise<RangeDistinct> {
       return run(async (col) => {
-        const match = utc7Match(r.from, r.to);
+        const match = { ...utc7Match(r.from, r.to), ...sourceFilter };
         const [activeAgg, adPairs] = await Promise.all([
           col
             .aggregate<{ activeUsers: number }>([
@@ -342,6 +344,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
           .aggregate<{ uid: string; cohortDate: string }>([
             {
               $match: {
+                ...sourceFilter,
                 event_name: EVENTS.firstOpen,
                 user_pseudo_id: { $type: 'string', $ne: '' },
                 created_at: { $lt: endUtc },
@@ -373,6 +376,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
             .aggregate<{ _id: string; days: string[] }>([
               {
                 $match: {
+                  ...sourceFilter,
                   user_pseudo_id: { $in: ids },
                   created_at: { $gte: startUtc, $lt: scanEndUtc },
                 },
@@ -415,7 +419,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
     async levelStats(r: DateRange, appVersion?: string): Promise<LevelBase> {
       return run(async (col) => {
         const { startUtc, endUtc } = utc7Range(r.from, r.to);
-        const rangeMatch = utc7Match(r.from, r.to);
+        const rangeMatch = { ...utc7Match(r.from, r.to), ...sourceFilter };
         const versionMatch: Document = appVersion ? { app_version: appVersion } : {};
 
         const [anyDoc, cohortDocs] = await Promise.all([
@@ -424,6 +428,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
             .aggregate<{ _id: string }>([
               {
                 $match: {
+                  ...sourceFilter,
                   event_name: EVENTS.firstOpen,
                   user_pseudo_id: { $type: 'string', $ne: '' },
                   created_at: { $lt: endUtc },
@@ -467,6 +472,7 @@ export function createMongoSource(config: AppConfig): AnalyticsSource {
             }>([
               {
                 $match: {
+                  ...sourceFilter,
                   event_name: EVENTS.levelTrack,
                   user_pseudo_id: { $in: ids },
                   created_at: { $gte: startUtc, $lt: endUtc },
